@@ -1,0 +1,967 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff7f0">
+  <title>My Savings Dashboard</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: #17233c;
+      background: #fff7f0;
+      font-synthesis: none;
+      font-optical-sizing: auto;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      padding: 24px 20px;
+      background:
+        radial-gradient(ellipse at 10% 0%, rgba(255, 164, 91, .2), transparent 35%),
+        #fff7f0;
+    }
+
+    button, input { font: inherit; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .dashboard {
+      display: grid;
+      grid-template-rows: auto auto minmax(0, 1fr);
+      width: 100%;
+      min-height: calc(100vh - 48px);
+      margin: 0;
+    }
+
+    .heading {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      margin-bottom: 28px;
+    }
+
+    .heading-copy { position: relative; z-index: 1; }
+
+    .phone-illustration {
+      display: block;
+      width: clamp(110px, 16vw, 150px);
+      height: auto;
+      flex: none;
+      margin: -10px 12px -18px 0;
+      filter: drop-shadow(0 15px 16px rgba(183, 81, 33, .2));
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: #63708a;
+      font-size: .78rem;
+      font-weight: 750;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 2.8rem);
+      letter-spacing: -.045em;
+    }
+
+    .subtitle { margin: 10px 0 0; color: #69758b; }
+
+    .card {
+      border: 1px solid #e8edf5;
+      border-radius: 22px;
+      background: rgba(255, 255, 255, .94);
+      box-shadow: 0 16px 45px rgba(34, 52, 83, .08);
+    }
+
+    .summary { padding: clamp(20px, 3vw, 30px); }
+
+    .summary-top, .progress-labels, .section-heading, .transaction {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .summary-top { align-items: flex-start; }
+
+    .label {
+      display: block;
+      color: #69758b;
+      font-size: .9rem;
+      font-weight: 600;
+    }
+
+    .current-value {
+      display: block;
+      margin-top: 8px;
+      font-size: clamp(2rem, 6vw, 3rem);
+      font-weight: 760;
+      letter-spacing: -.05em;
+      line-height: 1.1;
+    }
+
+    .remaining-box {
+      padding: 15px 18px;
+      border-radius: 15px;
+      background: #fff2e8;
+      text-align: right;
+    }
+
+    .remaining-box strong {
+      display: block;
+      margin-top: 6px;
+      color: #d65b1f;
+      font-size: 1.2rem;
+      white-space: nowrap;
+    }
+
+    .progress-block { margin-top: 22px; }
+
+    .progress-labels {
+      margin-bottom: 11px;
+      color: #69758b;
+      font-size: .88rem;
+      font-weight: 650;
+    }
+
+    #progressPercentage { color: #d65b1f; }
+
+    .progress-track {
+      height: 13px;
+      overflow: hidden;
+      border-radius: 99px;
+      background: #e8edf5;
+    }
+
+    .progress-fill {
+      width: 0;
+      height: 100%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, #ffad4d, #f45b35);
+      transition: width .25s ease;
+    }
+
+    .goal-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      margin-top: 22px;
+      padding-top: 19px;
+      border-top: 1px solid #edf0f5;
+    }
+
+    .goal-value { color: #263650; font-weight: 700; }
+
+    .inline-form {
+      display: flex;
+      gap: 8px;
+    }
+
+    .input {
+      width: 100%;
+      min-width: 0;
+      padding: 11px 12px;
+      border: 1px solid #dce3ee;
+      border-radius: 10px;
+      color: #17233c;
+      background: white;
+      outline: none;
+    }
+
+    .input:focus { border-color: #f07832; box-shadow: 0 0 0 3px #f0783222; }
+
+    .goal-input { width: 145px; }
+
+    .button {
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 15px;
+      color: white;
+      background: #ed6a2c;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background .15s ease, transform .15s ease;
+    }
+
+    .button:hover { background: #d8571e; }
+    .button:active { transform: translateY(1px); }
+    .button.secondary { color: #35435c; background: #eef2f8; }
+    .button.secondary:hover { background: #e2e8f1; }
+    .button-short { display: none; }
+
+    .lower-grid {
+      display: grid;
+      grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+      gap: 20px;
+      margin-top: 14px;
+    }
+
+    .panel { padding: 18px; }
+
+    h2 {
+      margin: 0;
+      font-size: 1.12rem;
+      letter-spacing: -.02em;
+    }
+
+    .section-heading { margin-bottom: 14px; }
+
+    .amount-form { display: grid; gap: 9px; }
+    .amount-form .button { width: 100%; }
+
+    .action-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .action-buttons .button { padding: 12px 8px; }
+    .withdraw-button { color: #a63c46; background: #fff0f1; }
+    .withdraw-button:hover { background: #ffe3e5; }
+
+    .transactions-list { display: grid; gap: 0; }
+
+    .transaction {
+      padding: 10px 0;
+      border-top: 1px solid #edf0f5;
+    }
+
+    .transaction:first-child { border-top: 0; padding-top: 0; }
+    .transaction-name { display: block; font-size: .92rem; font-weight: 700; }
+    .transaction-date { display: block; margin-top: 4px; color: #7a8598; font-size: .78rem; }
+    .transaction-amount { white-space: nowrap; font-size: .92rem; font-weight: 750; }
+    .transaction-amount.deposit { color: #16835d; }
+    .transaction-amount.withdrawal { color: #bd4750; }
+    .empty-state { margin: 0; padding: 10px 0 2px; color: #7a8598; font-size: .9rem; }
+
+    .message { min-height: 1.3em; margin: 12px 0 0; color: #b5414b; font-size: .85rem; }
+    .message.success { color: #16835d; }
+
+    .eyebrow-row { display: flex; align-items: center; gap: 12px; }
+    .eyebrow-row .eyebrow { margin-bottom: 8px; }
+    .sync-button {
+      padding: 5px 9px;
+      border: 1px solid #f1c7ad;
+      border-radius: 999px;
+      color: #a64b1e;
+      background: #fffaf6;
+      font-size: .75rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .sync-dialog {
+      width: min(420px, calc(100vw - 28px));
+      padding: 22px;
+      border: 1px solid #e8edf5;
+      border-radius: 18px;
+      color: #17233c;
+      box-shadow: 0 20px 60px rgba(34, 52, 83, .2);
+    }
+    .sync-dialog::backdrop { background: rgba(23, 35, 60, .4); }
+    .sync-dialog h2 { margin: 0 0 8px; }
+    .sync-dialog p { color: #69758b; font-size: .9rem; line-height: 1.5; }
+    .sync-dialog form { display: grid; gap: 10px; margin-top: 16px; }
+    .sync-dialog form[hidden], .sync-dialog [hidden] { display: none; }
+    .backup-controls { display: grid; gap: 9px; margin-top: 16px; }
+    .backup-controls input { width: 100%; font-size: .82rem; }
+    .dialog-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+    @media (max-height: 900px) {
+      body { padding-top: 12px; padding-bottom: 12px; }
+      .dashboard { min-height: calc(100vh - 24px); }
+      .heading { margin-bottom: 10px; }
+      .phone-illustration { width: clamp(96px, 13vw, 128px); }
+      .summary { padding: 18px; }
+      .progress-block { margin-top: 14px; }
+      .goal-row { margin-top: 12px; padding-top: 11px; }
+      .lower-grid { gap: 12px; margin-top: 12px; }
+      .panel { padding: 15px; }
+      .section-heading { margin-bottom: 10px; }
+      .transaction { padding: 8px 0; }
+      .message { margin-top: 7px; }
+    }
+
+    @media (max-width: 680px) {
+      body { padding: 10px 12px; }
+      .dashboard { min-height: calc(100vh - 20px); }
+      .heading { gap: 6px; margin-bottom: 8px; }
+      .eyebrow-row { flex-wrap: wrap; gap: 4px 8px; }
+      .sync-button { padding: 4px 7px; font-size: .68rem; }
+      .phone-illustration { width: clamp(86px, 25vw, 110px); margin: -4px 0 -8px; }
+      .summary { padding: 14px; }
+      .summary-top { flex-direction: row; gap: 8px; }
+      .current-value { font-size: clamp(1.7rem, 7vw, 2.1rem); }
+      .label { font-size: .78rem; }
+      .remaining-box { width: auto; padding: 10px 11px; text-align: left; }
+      .remaining-box strong { font-size: 1rem; }
+      .progress-block { margin-top: 13px; }
+      .goal-row { align-items: center; flex-direction: row; gap: 8px; margin-top: 10px; padding-top: 10px; }
+      .inline-form { width: auto; gap: 6px; }
+      .goal-input { width: 90px; flex: 0 1 90px; padding: 8px 7px; }
+      .inline-form .button { padding: 8px 7px; font-size: .75rem; white-space: nowrap; }
+      .button-full { display: none; }
+      .button-short { display: inline; }
+      .lower-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+      .panel { min-width: 0; padding: 12px; }
+      h2 { font-size: .92rem; }
+      .section-heading { margin-bottom: 9px; }
+      .amount-form { gap: 7px; }
+      .action-buttons { gap: 5px; }
+      .action-buttons .button { padding: 9px 4px; font-size: .72rem; }
+      .transaction { align-items: flex-start; gap: 5px; padding: 7px 0; }
+      .transaction-name { font-size: .82rem; }
+      .transaction-date { font-size: .68rem; }
+      .transaction-amount { font-size: .78rem; }
+      .empty-state { font-size: .76rem; }
+    }
+  </style>
+</head>
+<body>
+  <main class="dashboard">
+    <header class="heading">
+      <div class="heading-copy">
+        <div class="eyebrow-row">
+          <p class="eyebrow">Your money, your milestones</p>
+          <button class="sync-button" id="syncButton" type="button" aria-haspopup="dialog">Set up cloud sync</button>
+        </div>
+        <h1>My savings</h1>
+        <p class="subtitle">Small steps today, closer to your goal tomorrow.</p>
+      </div>
+      <svg class="phone-illustration" viewBox="0 0 220 238" role="img" aria-label="Orange Pro smartphone illustration">
+        <defs>
+          <linearGradient id="phoneBody" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ffb25f"/>
+            <stop offset=".48" stop-color="#fa813b"/>
+            <stop offset="1" stop-color="#d94f25"/>
+          </linearGradient>
+          <linearGradient id="phoneEdge" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#bb421e"/>
+            <stop offset=".5" stop-color="#ffad58"/>
+            <stop offset="1" stop-color="#d45329"/>
+          </linearGradient>
+          <radialGradient id="cameraGlass" cx=".35" cy=".28" r=".8">
+            <stop offset="0" stop-color="#6f8da7"/>
+            <stop offset=".35" stop-color="#24394d"/>
+            <stop offset="1" stop-color="#101923"/>
+          </radialGradient>
+        </defs>
+        <g transform="rotate(-8 110 119)">
+          <rect x="48" y="12" width="126" height="214" rx="29" fill="url(#phoneEdge)"/>
+          <rect x="53" y="16" width="116" height="206" rx="25" fill="url(#phoneBody)" stroke="#ffd19e" stroke-opacity=".65"/>
+          <rect x="59" y="22" width="68" height="72" rx="19" fill="#f3a05b" stroke="#ffd4aa" stroke-opacity=".7"/>
+          <circle cx="80" cy="45" r="13" fill="#fbd4b0"/>
+          <circle cx="80" cy="45" r="10" fill="#202c39"/>
+          <circle cx="80" cy="45" r="7" fill="url(#cameraGlass)"/>
+          <circle cx="107" cy="45" r="13" fill="#fbd4b0"/>
+          <circle cx="107" cy="45" r="10" fill="#202c39"/>
+          <circle cx="107" cy="45" r="7" fill="url(#cameraGlass)"/>
+          <circle cx="80" cy="72" r="13" fill="#fbd4b0"/>
+          <circle cx="80" cy="72" r="10" fill="#202c39"/>
+          <circle cx="80" cy="72" r="7" fill="url(#cameraGlass)"/>
+          <circle cx="107" cy="72" r="5" fill="#fff0cf"/>
+          <circle cx="107" cy="72" r="2.5" fill="#fffaf0"/>
+          <path d="M56 115h110v78a22 22 0 0 1-22 22H78a22 22 0 0 1-22-22z" fill="#ffd3a6" fill-opacity=".12"/>
+          <path d="M60 197c25-9 58-9 99 0" fill="none" stroke="#ffd9b4" stroke-opacity=".38" stroke-width="2"/>
+          <rect x="46" y="69" width="3" height="28" rx="1.5" fill="#c94d25"/>
+          <rect x="46" y="105" width="3" height="23" rx="1.5" fill="#c94d25"/>
+          <rect x="173" y="80" width="3" height="43" rx="1.5" fill="#c94d25"/>
+        </g>
+      </svg>
+    </header>
+
+    <section class="card summary" aria-label="Savings summary">
+      <div class="summary-top">
+        <div>
+          <span class="label">Current savings</span>
+          <strong class="current-value" id="currentSavings">₹19,000</strong>
+        </div>
+        <div class="remaining-box">
+          <span class="label">Still to save</span>
+          <strong id="remainingAmount">₹91,000</strong>
+        </div>
+      </div>
+
+      <div class="progress-block">
+        <div class="progress-labels">
+          <span>Goal progress</span>
+          <span id="progressPercentage">17.27%</span>
+        </div>
+        <div
+          class="progress-track"
+          id="progressTrack"
+          role="progressbar"
+          aria-label="Savings goal progress"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="17.27"
+        >
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+      </div>
+
+      <div class="goal-row">
+        <div>
+          <span class="label">Target amount</span>
+          <strong class="goal-value" id="targetAmount">₹1,10,000</strong>
+        </div>
+        <form class="inline-form" id="targetForm">
+          <label class="sr-only" for="targetInput">New target amount in rupees</label>
+          <input class="input goal-input" id="targetInput" type="number" min="1" step="1" placeholder="Target" required>
+          <button class="button secondary" type="submit"><span class="button-full">Update goal</span><span class="button-short">Save</span></button>
+        </form>
+      </div>
+      <p class="message" id="targetMessage" aria-live="polite"></p>
+    </section>
+
+    <div class="lower-grid">
+      <section class="card panel" aria-labelledby="transactionFormTitle">
+        <div class="section-heading">
+          <h2 id="transactionFormTitle">Add a transaction</h2>
+        </div>
+        <form class="amount-form" id="transactionForm">
+          <label class="label" for="transactionAmount">Amount in rupees</label>
+          <input class="input" id="transactionAmount" type="number" min="1" step="1" placeholder="e.g. 1,000" required>
+          <div class="action-buttons">
+            <button class="button" type="submit" name="action" value="deposit"><span class="button-full">Add money</span><span class="button-short">Add</span></button>
+            <button class="button withdraw-button" type="submit" name="action" value="withdraw">Withdraw</button>
+          </div>
+        </form>
+        <p class="message" id="transactionMessage" aria-live="polite"></p>
+      </section>
+
+      <section class="card panel" aria-labelledby="transactionsTitle">
+        <div class="section-heading">
+          <h2 id="transactionsTitle">Recent transactions</h2>
+        </div>
+        <div class="transactions-list" id="transactionsList" aria-live="polite">
+          <p class="empty-state">No transactions yet. Your next step starts here.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <dialog class="sync-dialog" id="syncDialog" aria-labelledby="syncDialogTitle">
+    <h2 id="syncDialogTitle">Save across devices</h2>
+    <p id="syncDescription">Sign in with the same email on each device to sync your savings.</p>
+    <form id="emailForm">
+      <label class="label" for="syncEmail">Email address</label>
+      <input class="input" id="syncEmail" type="email" autocomplete="email" required>
+      <button class="button" type="submit">Send sign-in code</button>
+    </form>
+    <form id="codeForm" hidden>
+      <label class="label" for="syncCode">Code from your email</label>
+      <input class="input" id="syncCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required>
+      <button class="button" type="submit">Verify and sync</button>
+    </form>
+    <button class="button secondary" id="signOutButton" type="button" hidden>Sign out of cloud sync</button>
+    <div class="backup-controls">
+      <button class="button secondary" id="downloadBackup" type="button">Download savings backup</button>
+      <label class="label" for="importBackup">Import a backup from another browser</label>
+      <input class="input" id="importBackup" type="file" accept="application/json,.json">
+    </div>
+    <p class="message" id="cloudMessage" aria-live="polite"></p>
+    <div class="dialog-actions">
+      <button class="button secondary" id="closeSyncDialog" type="button">Close</button>
+    </div>
+  </dialog>
+
+  <script>
+    window.SAVINGS_CLOUD_CONFIG = {
+      url: "https://YOUR_PROJECT_ID.supabase.co",
+      anonKey: "YOUR_SUPABASE_PUBLIC_ANON_KEY"
+    };
+  </script>
+  <script>
+    const STORAGE_KEY = "savings-dashboard-v1";
+    const AUTH_STORAGE_KEY = "savings-dashboard-auth-v1";
+    const INITIAL_STATE = {
+      target: 110000,
+      current: 19000,
+      transactions: []
+    };
+
+    const currency = new Intl.NumberFormat("en-IN", {
+      style: "currency",
+      currency: "INR",
+      maximumFractionDigits: 0
+    });
+
+    function loadState() {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved === null) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(INITIAL_STATE));
+        return { ...INITIAL_STATE, transactions: [] };
+      }
+
+      return validateSavingsState(JSON.parse(saved));
+    }
+
+    let state = loadState();
+    let cloudSession = loadCloudSession();
+    let pendingEmail = "";
+    let cloudWriteChain = Promise.resolve();
+    const cloudConfig = window.SAVINGS_CLOUD_CONFIG || {};
+
+    function loadCloudSession() {
+      const saved = localStorage.getItem(AUTH_STORAGE_KEY);
+      if (!saved) return null;
+      try {
+        const session = JSON.parse(saved);
+        return session && session.access_token && session.refresh_token && session.user
+          ? session
+          : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function cloudConfigured() {
+      return typeof cloudConfig.url === "string" &&
+        /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(cloudConfig.url) &&
+        typeof cloudConfig.anonKey === "string" &&
+        cloudConfig.anonKey.length > 20 &&
+        !cloudConfig.anonKey.includes("YOUR_");
+    }
+
+    function setCloudMessage(text, isError) {
+      const message = document.getElementById("cloudMessage");
+      message.textContent = text;
+      message.className = isError ? "message" : "message success";
+    }
+
+    function updateCloudControls() {
+      const button = document.getElementById("syncButton");
+      const emailForm = document.getElementById("emailForm");
+      const codeForm = document.getElementById("codeForm");
+      const signOutButton = document.getElementById("signOutButton");
+      const description = document.getElementById("syncDescription");
+
+      if (!cloudConfigured()) {
+        button.textContent = "Set up cloud sync";
+        description.textContent = "Create a Supabase project, run the included setup SQL, and add its project URL and public anon key in the cloud configuration near the bottom of index.html. See README.md for steps.";
+        emailForm.hidden = true;
+        codeForm.hidden = true;
+        signOutButton.hidden = true;
+      } else if (cloudSession) {
+        button.textContent = "Cloud sync: on";
+        description.textContent = "Signed in as " + cloudSession.user.email + ". Your savings sync to this account.";
+        emailForm.hidden = true;
+        codeForm.hidden = true;
+        signOutButton.hidden = false;
+      } else {
+        button.textContent = "Sign in to sync";
+        description.textContent = "Use the same email on each device. We will email you a one-time sign-in code.";
+        emailForm.hidden = false;
+        codeForm.hidden = true;
+        signOutButton.hidden = true;
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (!cloudSession || !cloudConfigured()) return;
+
+      const snapshot = JSON.parse(JSON.stringify(state));
+      cloudWriteChain = cloudWriteChain.then(() => writeCloudState(snapshot)).then(() => {
+        setCloudMessage("Savings saved and synced to your cloud account.", false);
+      }).catch((error) => {
+        setCloudMessage("Saved on this device, but cloud sync failed: " + error.message, true);
+      });
+    }
+
+    function supabaseUrl(path) {
+      return cloudConfig.url.replace(/\/+$/, "") + path;
+    }
+
+    async function readResponse(response) {
+      const text = await response.text();
+      let payload = {};
+      if (text) {
+        try {
+          payload = JSON.parse(text);
+        } catch {
+          payload = { message: text };
+        }
+      }
+      if (!response.ok) {
+        throw new Error(payload.msg || payload.message || payload.error_description || payload.error || "Request failed (" + response.status + ").");
+      }
+      return payload;
+    }
+
+    async function ensureFreshSession() {
+      if (!cloudSession) throw new Error("Sign in to your cloud account first.");
+      if (cloudSession.expires_at && cloudSession.expires_at > Math.floor(Date.now() / 1000) + 60) {
+        return cloudSession.access_token;
+      }
+
+      const response = await fetch(supabaseUrl("/auth/v1/token?grant_type=refresh_token"), {
+        method: "POST",
+        headers: { "apikey": cloudConfig.anonKey, "Content-Type": "application/json" },
+        body: JSON.stringify({ refresh_token: cloudSession.refresh_token })
+      });
+      const session = await readResponse(response);
+      cloudSession = {
+        ...session,
+        expires_at: session.expires_at || Math.floor(Date.now() / 1000) + session.expires_in
+      };
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(cloudSession));
+      return cloudSession.access_token;
+    }
+
+    async function cloudRequest(path, options) {
+      const accessToken = await ensureFreshSession();
+      const response = await fetch(supabaseUrl(path), {
+        ...options,
+        headers: {
+          "apikey": cloudConfig.anonKey,
+          "Authorization": "Bearer " + accessToken,
+          ...(options && options.headers)
+        }
+      });
+      return readResponse(response);
+    }
+
+    function validateSavingsState(record) {
+      if (
+        !record ||
+        !Number.isSafeInteger(record.target) ||
+        record.target < 1 ||
+        !Number.isSafeInteger(record.current) ||
+        record.current < 0 ||
+        !Array.isArray(record.transactions) ||
+        !record.transactions.every((transaction) =>
+          transaction &&
+          (transaction.type === "deposit" || transaction.type === "withdraw") &&
+          Number.isSafeInteger(transaction.amount) &&
+          transaction.amount > 0 &&
+          typeof transaction.date === "string" &&
+          Number.isFinite(Date.parse(transaction.date))
+        )
+      ) {
+        throw new Error("Savings data is invalid; it was not loaded.");
+      }
+      return {
+        target: record.target,
+        current: record.current,
+        transactions: record.transactions
+      };
+    }
+
+    function validateCloudState(record) {
+      return validateSavingsState(record);
+    }
+
+    async function fetchCloudState() {
+      const userId = encodeURIComponent(cloudSession.user.id);
+      const records = await cloudRequest(
+        "/rest/v1/savings_state?select=target,current,transactions&user_id=eq." + userId,
+        { method: "GET" }
+      );
+      if (!Array.isArray(records)) throw new Error("Unexpected response from cloud storage.");
+      return records.length ? validateCloudState(records[0]) : null;
+    }
+
+    async function writeCloudState(snapshot) {
+      await cloudRequest("/rest/v1/savings_state?on_conflict=user_id", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Prefer": "resolution=merge-duplicates,return=minimal"
+        },
+        body: JSON.stringify({
+          user_id: cloudSession.user.id,
+          target: snapshot.target,
+          current: snapshot.current,
+          transactions: snapshot.transactions
+        })
+      });
+    }
+
+    async function restoreCloudState() {
+      try {
+        const cloudState = await fetchCloudState();
+        if (cloudState) {
+          const localStateIsDefault = JSON.stringify(state) === JSON.stringify(INITIAL_STATE);
+          if (!localStateIsDefault && JSON.stringify(state) !== JSON.stringify(cloudState)) {
+            const replaceLocal = window.confirm(
+              "This device has savings data that differs from your cloud account. Replace this device's data with the cloud copy?"
+            );
+            if (!replaceLocal) {
+              await cloudRequest("/auth/v1/logout", { method: "POST" });
+              cloudSession = null;
+              localStorage.removeItem(AUTH_STORAGE_KEY);
+              updateCloudControls();
+              setCloudMessage("Cloud data was not loaded. Your local savings remain unchanged.", false);
+              return;
+            }
+          }
+          state = cloudState;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          render();
+          setCloudMessage("Savings loaded from your cloud account.", false);
+        } else {
+          await writeCloudState(state);
+          setCloudMessage("Your existing savings were added to your cloud account.", false);
+        }
+      } catch (error) {
+        setCloudMessage("Cloud sync could not start: " + error.message, true);
+      }
+      updateCloudControls();
+    }
+
+    function downloadSavingsBackup() {
+      const backup = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(backup);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "savings-backup.json";
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setCloudMessage("A savings backup was downloaded to this device.", false);
+    }
+
+    async function importSavingsBackup(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      try {
+        const imported = validateSavingsState(JSON.parse(await file.text()));
+        state = imported;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        render();
+        if (cloudSession && cloudConfigured()) {
+          saveState();
+          setCloudMessage("Backup imported. Syncing it to your cloud account...", false);
+        } else {
+          setCloudMessage("Backup imported on this device. Sign in to sync it to your cloud account.", false);
+        }
+      } catch (error) {
+        setCloudMessage("Could not import backup: " + error.message, true);
+      } finally {
+        event.target.value = "";
+      }
+    }
+
+    async function sendSignInCode(event) {
+      event.preventDefault();
+      if (!cloudConfigured()) {
+        setCloudMessage("Cloud setup is incomplete. Follow the Supabase steps in README.md.", true);
+        return;
+      }
+
+      pendingEmail = document.getElementById("syncEmail").value.trim();
+      try {
+        const endpoint = new URL(supabaseUrl("/auth/v1/otp"));
+        endpoint.searchParams.set("create_user", "true");
+        await readResponse(await fetch(endpoint, {
+          method: "POST",
+          headers: { "apikey": cloudConfig.anonKey, "Content-Type": "application/json" },
+          body: JSON.stringify({ email: pendingEmail })
+        }));
+        document.getElementById("emailForm").hidden = true;
+        document.getElementById("codeForm").hidden = false;
+        document.getElementById("syncCode").focus();
+        setCloudMessage("A one-time code was sent to " + pendingEmail + ".", false);
+      } catch (error) {
+        setCloudMessage("Could not send sign-in code: " + error.message, true);
+      }
+    }
+
+    async function verifySignInCode(event) {
+      event.preventDefault();
+      try {
+        const result = await readResponse(await fetch(supabaseUrl("/auth/v1/verify"), {
+          method: "POST",
+          headers: { "apikey": cloudConfig.anonKey, "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: pendingEmail,
+            token: document.getElementById("syncCode").value.trim(),
+            type: "email"
+          })
+        }));
+        cloudSession = {
+          ...result,
+          expires_at: result.expires_at || Math.floor(Date.now() / 1000) + result.expires_in
+        };
+        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(cloudSession));
+        updateCloudControls();
+        setCloudMessage("Signed in. Checking for saved cloud data...", false);
+        await restoreCloudState();
+      } catch (error) {
+        setCloudMessage("Could not verify sign-in code: " + error.message, true);
+      }
+    }
+
+    async function signOutOfCloud() {
+      try {
+        await cloudWriteChain;
+        await cloudRequest("/auth/v1/logout", { method: "POST" });
+      } catch (error) {
+        setCloudMessage("Could not sign out: " + error.message, true);
+        return;
+      }
+      cloudSession = null;
+      localStorage.removeItem(AUTH_STORAGE_KEY);
+      pendingEmail = "";
+      updateCloudControls();
+      setCloudMessage("Signed out. Savings remain saved on this device.", false);
+    }
+
+    function render() {
+      const remaining = Math.max(0, state.target - state.current);
+      const percentage = state.current / state.target * 100;
+      const visibleProgress = Math.min(100, percentage);
+
+      document.getElementById("currentSavings").textContent = currency.format(state.current);
+      document.getElementById("remainingAmount").textContent = currency.format(remaining);
+      document.getElementById("targetAmount").textContent = currency.format(state.target);
+      document.getElementById("progressPercentage").textContent = percentage.toFixed(2) + "%";
+
+      const progressFill = document.getElementById("progressFill");
+      progressFill.style.width = visibleProgress + "%";
+
+      const progressTrack = document.getElementById("progressTrack");
+      progressTrack.setAttribute("aria-valuenow", visibleProgress.toFixed(2));
+      progressTrack.setAttribute(
+        "aria-valuetext",
+        percentage.toFixed(2) + "% of savings goal"
+      );
+
+      renderTransactions();
+    }
+
+    function renderTransactions() {
+      const list = document.getElementById("transactionsList");
+      list.replaceChildren();
+
+      if (state.transactions.length === 0) {
+        const empty = document.createElement("p");
+        empty.className = "empty-state";
+        empty.textContent = "No transactions yet. Your next step starts here.";
+        list.append(empty);
+        return;
+      }
+
+      state.transactions.slice().reverse().forEach((transaction) => {
+        const row = document.createElement("div");
+        row.className = "transaction";
+
+        const details = document.createElement("div");
+        const name = document.createElement("span");
+        name.className = "transaction-name";
+        name.textContent = transaction.type === "deposit" ? "Money added" : "Money withdrawn";
+        const date = document.createElement("span");
+        date.className = "transaction-date";
+        date.textContent = new Date(transaction.date).toLocaleString("en-IN", {
+          dateStyle: "medium",
+          timeStyle: "short"
+        });
+        details.append(name, date);
+
+        const amount = document.createElement("span");
+        amount.className = "transaction-amount " + (transaction.type === "deposit" ? "deposit" : "withdrawal");
+        amount.textContent = (transaction.type === "deposit" ? "+" : "−") + currency.format(transaction.amount);
+
+        row.append(details, amount);
+        list.append(row);
+      });
+    }
+
+    document.getElementById("targetForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const input = document.getElementById("targetInput");
+      const message = document.getElementById("targetMessage");
+      const target = Number(input.value);
+
+      if (!Number.isSafeInteger(target) || target < 1) {
+        message.className = "message";
+        message.textContent = "Enter a whole-number target greater than zero.";
+        return;
+      }
+
+      state.target = target;
+      saveState();
+      render();
+      input.value = "";
+      message.className = "message success";
+      message.textContent = "Your savings target was updated.";
+    });
+
+    document.getElementById("transactionForm").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const amountInput = document.getElementById("transactionAmount");
+      const message = document.getElementById("transactionMessage");
+      const amount = Number(amountInput.value);
+      const action = event.submitter ? event.submitter.value : "";
+
+      if (!Number.isSafeInteger(amount) || amount < 1) {
+        message.className = "message";
+        message.textContent = "Enter a whole-number amount greater than zero.";
+        return;
+      }
+
+      if (action === "withdraw" && amount > state.current) {
+        message.className = "message";
+        message.textContent = "You cannot withdraw more than your current savings.";
+        return;
+      }
+
+      if (action !== "deposit" && action !== "withdraw") {
+        message.className = "message";
+        message.textContent = "Choose whether to add or withdraw money.";
+        return;
+      }
+
+      const updatedCurrent = action === "deposit" ? state.current + amount : state.current - amount;
+      if (!Number.isSafeInteger(updatedCurrent)) {
+        message.className = "message";
+        message.textContent = "That amount is too large to record.";
+        return;
+      }
+
+      state.current = updatedCurrent;
+      state.transactions.push({
+        type: action,
+        amount,
+        date: new Date().toISOString()
+      });
+      saveState();
+      render();
+      amountInput.value = "";
+      message.className = "message success";
+      message.textContent = action === "deposit" ? "Money added to your savings." : "Withdrawal recorded.";
+    });
+
+    render();
+    updateCloudControls();
+    document.getElementById("syncButton").addEventListener("click", () => {
+      document.getElementById("syncDialog").showModal();
+      setCloudMessage("", false);
+      updateCloudControls();
+    });
+    document.getElementById("closeSyncDialog").addEventListener("click", () => {
+      document.getElementById("syncDialog").close();
+    });
+    document.getElementById("emailForm").addEventListener("submit", sendSignInCode);
+    document.getElementById("codeForm").addEventListener("submit", verifySignInCode);
+    document.getElementById("signOutButton").addEventListener("click", signOutOfCloud);
+    document.getElementById("downloadBackup").addEventListener("click", downloadSavingsBackup);
+    document.getElementById("importBackup").addEventListener("change", importSavingsBackup);
+    if (cloudSession && cloudConfigured()) restoreCloudState();
+  </script>
+</body>
+</html>
