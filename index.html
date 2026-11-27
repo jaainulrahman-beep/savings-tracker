@@ -460,13 +460,9 @@
     <form id="emailForm">
       <label class="label" for="syncEmail">Email address</label>
       <input class="input" id="syncEmail" type="email" autocomplete="email" required>
-      <button class="button" type="submit">Send sign-in code</button>
+      <button class="button" type="submit">Send sign-in link</button>
     </form>
-    <form id="codeForm" hidden>
-      <label class="label" for="syncCode">Code from your email</label>
-      <input class="input" id="syncCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required>
-      <button class="button" type="submit">Verify and sync</button>
-    </form>
+    <p id="magicLinkNotice" hidden>Open the sign-in link from your email to finish signing in.</p>
     <button class="button secondary" id="signOutButton" type="button" hidden>Sign out of cloud sync</button>
     <div class="backup-controls">
       <button class="button secondary" id="downloadBackup" type="button">Download savings backup</button>
@@ -481,8 +477,8 @@
 
   <script>
     window.SAVINGS_CLOUD_CONFIG = {
-      url: "https://YOUR_PROJECT_ID.supabase.co",
-      anonKey: "YOUR_SUPABASE_PUBLIC_ANON_KEY"
+      url: "https://dyvzsrpxieklpcigqtgk.supabase.co",
+      anonKey: "sb_publishable_og0BVmcaIkby_GBgrfC74Q_ou60mqOi"
     };
   </script>
   <script>
@@ -546,7 +542,7 @@
     function updateCloudControls() {
       const button = document.getElementById("syncButton");
       const emailForm = document.getElementById("emailForm");
-      const codeForm = document.getElementById("codeForm");
+      const magicLinkNotice = document.getElementById("magicLinkNotice");
       const signOutButton = document.getElementById("signOutButton");
       const description = document.getElementById("syncDescription");
 
@@ -554,19 +550,19 @@
         button.textContent = "Set up cloud sync";
         description.textContent = "Create a Supabase project, run the included setup SQL, and add its project URL and public anon key in the cloud configuration near the bottom of index.html. See README.md for steps.";
         emailForm.hidden = true;
-        codeForm.hidden = true;
+        magicLinkNotice.hidden = true;
         signOutButton.hidden = true;
       } else if (cloudSession) {
         button.textContent = "Cloud sync: on";
         description.textContent = "Signed in as " + cloudSession.user.email + ". Your savings sync to this account.";
         emailForm.hidden = true;
-        codeForm.hidden = true;
+        magicLinkNotice.hidden = true;
         signOutButton.hidden = false;
       } else {
         button.textContent = "Sign in to sync";
-        description.textContent = "Use the same email on each device. We will email you a one-time sign-in code.";
-        emailForm.hidden = false;
-        codeForm.hidden = true;
+        description.textContent = "Use the same email on each device. We will email you a sign-in link.";
+        emailForm.hidden = Boolean(pendingEmail);
+        magicLinkNotice.hidden = !pendingEmail;
         signOutButton.hidden = true;
       }
     }
@@ -756,7 +752,7 @@
       }
     }
 
-    async function sendSignInCode(event) {
+    async function sendSignInLink(event) {
       event.preventDefault();
       if (!cloudConfigured()) {
         setCloudMessage("Cloud setup is incomplete. Follow the Supabase steps in README.md.", true);
@@ -766,44 +762,65 @@
       pendingEmail = document.getElementById("syncEmail").value.trim();
       try {
         const endpoint = new URL(supabaseUrl("/auth/v1/otp"));
-        endpoint.searchParams.set("create_user", "true");
-        await readResponse(await fetch(endpoint, {
-          method: "POST",
-          headers: { "apikey": cloudConfig.anonKey, "Content-Type": "application/json" },
-          body: JSON.stringify({ email: pendingEmail })
-        }));
+        endpoint.searchParams.set("redirect_to", window.location.origin + window.location.pathname);
+        const requestSignIn = async (createUser) => {
+          endpoint.searchParams.set("create_user", String(createUser));
+          return readResponse(await fetch(endpoint, {
+            method: "POST",
+            headers: { "apikey": cloudConfig.anonKey, "Content-Type": "application/json" },
+            body: JSON.stringify({ email: pendingEmail })
+          }));
+        };
+        try {
+          await requestSignIn(true);
+        } catch (error) {
+          if (!error.message.includes("users_email_partial_key")) throw error;
+          await requestSignIn(false);
+        }
         document.getElementById("emailForm").hidden = true;
-        document.getElementById("codeForm").hidden = false;
-        document.getElementById("syncCode").focus();
-        setCloudMessage("A one-time code was sent to " + pendingEmail + ".", false);
+        document.getElementById("magicLinkNotice").hidden = false;
+        setCloudMessage("A sign-in link was sent to " + pendingEmail + ".", false);
       } catch (error) {
-        setCloudMessage("Could not send sign-in code: " + error.message, true);
+        pendingEmail = "";
+        setCloudMessage("Could not send sign-in link: " + error.message, true);
       }
     }
 
-    async function verifySignInCode(event) {
-      event.preventDefault();
-      try {
-        const result = await readResponse(await fetch(supabaseUrl("/auth/v1/verify"), {
-          method: "POST",
-          headers: { "apikey": cloudConfig.anonKey, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: pendingEmail,
-            token: document.getElementById("syncCode").value.trim(),
-            type: "email"
-          })
-        }));
-        cloudSession = {
-          ...result,
-          expires_at: result.expires_at || Math.floor(Date.now() / 1000) + result.expires_in
-        };
-        localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(cloudSession));
-        updateCloudControls();
-        setCloudMessage("Signed in. Checking for saved cloud data...", false);
-        await restoreCloudState();
-      } catch (error) {
-        setCloudMessage("Could not verify sign-in code: " + error.message, true);
+    async function handleMagicLinkCallback() {
+      const params = new URLSearchParams(window.location.hash.slice(1));
+      const authError = params.get("error_description") || params.get("error");
+      if (authError) {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+        throw new Error(authError);
       }
+
+      const accessToken = params.get("access_token");
+      if (!accessToken) return false;
+
+      const refreshToken = params.get("refresh_token");
+      window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      if (!refreshToken) throw new Error("The sign-in link did not include a refresh token. Request a new link.");
+
+      const user = await readResponse(await fetch(supabaseUrl("/auth/v1/user"), {
+        headers: {
+          "apikey": cloudConfig.anonKey,
+          "Authorization": "Bearer " + accessToken
+        }
+      }));
+      cloudSession = {
+        access_token: accessToken,
+        refresh_token: refreshToken,
+        expires_at: Number(params.get("expires_at")) ||
+          Math.floor(Date.now() / 1000) + Number(params.get("expires_in")),
+        user
+      };
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(cloudSession));
+      pendingEmail = "";
+      updateCloudControls();
+      document.getElementById("syncDialog").showModal();
+      setCloudMessage("Email verified. Loading your cloud savings...", false);
+      await restoreCloudState();
+      return true;
     }
 
     async function signOutOfCloud() {
@@ -956,12 +973,18 @@
     document.getElementById("closeSyncDialog").addEventListener("click", () => {
       document.getElementById("syncDialog").close();
     });
-    document.getElementById("emailForm").addEventListener("submit", sendSignInCode);
-    document.getElementById("codeForm").addEventListener("submit", verifySignInCode);
+    document.getElementById("emailForm").addEventListener("submit", sendSignInLink);
     document.getElementById("signOutButton").addEventListener("click", signOutOfCloud);
     document.getElementById("downloadBackup").addEventListener("click", downloadSavingsBackup);
     document.getElementById("importBackup").addEventListener("change", importSavingsBackup);
-    if (cloudSession && cloudConfigured()) restoreCloudState();
+    if (cloudConfigured()) {
+      handleMagicLinkCallback().then((handled) => {
+        if (!handled && cloudSession) restoreCloudState();
+      }).catch((error) => {
+        document.getElementById("syncDialog").showModal();
+        setCloudMessage("Could not finish email sign-in: " + error.message, true);
+      });
+    }
   </script>
 </body>
 </html>
